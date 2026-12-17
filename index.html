@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SQLite у React Native (Expo) — Навчальний посібник</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span class="badge">React Native / Expo</span>
+        <h2>SQLite з нуля</h2>
+        <p class="subtitle">Локальна база даних для мобільних додатків</p>
+      </div>
+      <nav class="nav-links" id="navLinks">
+        <a href="#intro" class="active">1. Що таке SQLite і навіщо він потрібен</a>
+        <a href="#vs-async">2. SQLite проти AsyncStorage</a>
+        <a href="#setup">3. Встановлення та підключення</a>
+        <a href="#crud">4. Базові операції (CRUD)</a>
+        <a href="#relations">5. Дві пов'язані таблиці (FOREIGN KEY)</a>
+        <a href="#provider">6. Сучасний підхід: SQLiteProvider</a>
+        <a href="#full-example">7. Готовий приклад екрана «Нотатки»</a>
+        <a href="#expenses-screen">8. Екран «Трекер витрат» із категоріями</a>
+        <a href="#tips">9. Важливі правила та безпека</a>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <header class="page-header">
+        <h1>Робота з базою даних SQLite у React Native</h1>
+        <p class="lead">Покрокове пояснення того, як зберігати структуровані дані прямо на телефоні користувача без інтернету за допомогою бібліотеки <code>expo-sqlite</code>.</p>
+      </header>
+
+      <!-- Розділ 1 -->
+      <section id="intro" class="card">
+        <h2>1. Що таке SQLite і навіщо він потрібен</h2>
+        <p><strong>SQLite</strong> — це легка вбудована реляційна база даних. На відміну від великих серверних баз даних (як-от PostgreSQL чи MySQL), SQLite не потребує окремого сервера: уся база зберігається в <strong>одному звичайному файлі</strong> (наприклад, <code>myapp.db</code>) прямо у пам'яті смартфона.</p>
+        
+        <div class="info-box">
+          <strong>Як це уявити?</strong><br>
+          Уявіть таблицю Excel, яка лежить усередині вашого додатка. Ви можете створювати в ній аркуші (таблиці), додавати рядки (записи), шукати потрібні дані за умовою та оновлювати їх навіть у режимі «У літаку».
+        </div>
+
+        <h3>Коли обирають SQLite:</h3>
+        <ul>
+          <li><strong>Офлайн-режим:</strong> додаток має повноцінно працювати без інтернету (трекери звичок, нотатки, фінансові витрати, словники).</li>
+          <li><strong>Великі обсяги даних:</strong> сотні або тисячі записів, які потрібно швидко фільтрувати чи сортувати.</li>
+          <li><strong>Зв'язані дані:</strong> коли є категорії та товари, або користувачі та їхні завдання.</li>
+        </ul>
+      </section>
+
+      <!-- Розділ 2 -->
+      <section id="vs-async" class="card">
+        <h2>2. SQLite проти AsyncStorage: у чому різниця</h2>
+        <p>Початківці часто плутають <code>AsyncStorage</code> та <code>SQLite</code>. Обидва інструменти зберігають дані на пристрої, але створені для різних задач:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Критерій</th>
+                <th>AsyncStorage</th>
+                <th>SQLite (expo-sqlite)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Формат зберігання</strong></td>
+                <td>Лише пари «ключ — текстове значення»</td>
+                <td>Повноцінні таблиці з типізованими колонками</td>
+              </tr>
+              <tr>
+                <td><strong>Пошук і фільтрація</strong></td>
+                <td>Потрібно завантажити все в пам'ять і фільтрувати в JS</td>
+                <td>Швидкий пошук через SQL-запити (<code>WHERE</code>, <code>ORDER BY</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>Обсяг даних</strong></td>
+                <td>Невеликий (налаштування, токен, тема)</td>
+                <td>Великий (тисячі записів, історія дій, каталоги)</td>
+              </tr>
+              <tr>
+                <td><strong>Складність</strong></td>
+                <td>Дуже простий (<code>getItem</code> / <code>setItem</code>)</td>
+                <td>Потребує базових знань мови SQL</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Розділ 3 -->
+      <section id="setup" class="card">
+        <h2>3. Встановлення та відкриття бази даних</h2>
+        <p>В екосистемі Expo для роботи з SQLite використовується офіційний пакет <code>expo-sqlite</code>. Встановити його можна однією командою в терміналі проєкту:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Термінал</span>
+            <button class="copy-btn" data-copy="npx expo install expo-sqlite">Копіювати</button>
+          </div>
+          <pre><code>npx expo install expo-sqlite</code></pre>
+        </div>
+
+        <h3>Як відкрити або створити базу даних</h3>
+        <p>Якщо файлу бази даних ще немає на телефоні, <code>openDatabaseAsync</code> створить його автоматично. Якщо файл уже існує — просто відкриє його.</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>database.js — Підключення та створення таблиці</span>
+            <button class="copy-btn">Копіювати</button>
+          </div>
+          <pre><code>import * as SQLite from 'expo-sqlite';
+
+export async function initDatabase() {
+  // 1. Відкриваємо (або створюємо) файл бази даних
+  const db = await SQLite.openDatabaseAsync('notes.db');
+
+  // 2. Створюємо таблицю, якщо її ще немає
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      done INTEGER DEFAULT 0
+    );
+  `);
+
+  return db;
+}</code></pre>
+        </div>
+
+        <div class="explanation-list">
+          <p><strong>Розбір команд:</strong></p>
+          <ul>
+            <li><code>execAsync(...)</code> — виконує SQL-команди, які не повертають список рядків (наприклад, створення таблиць).</li>
+            <li><code>INTEGER PRIMARY KEY AUTOINCREMENT</code> — унікальний номер запису, який база збільшує сама (1, 2, 3...).</li>
+            <li><code>TEXT NOT NULL</code> — текстове поле, яке обов'язково має бути заповненим.</li>
+            <li><code>done INTEGER DEFAULT 0</code> — у SQLite немає окремого типу <code>Boolean</code>, тому використовують <code>0</code> (false) та <code>1</code> (true).</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Розділ 4 -->
+      <section id="crud" class="card">
+        <h2>4. Базові операції з даними (CRUD)</h2>
+        <p>Будь-яка робота з базою даних зводиться до чотирьох дій: <strong>Create</strong> (створення), <strong>Read</strong> (читання), <strong>Update</strong> (оновлення) та <strong>Delete</strong> (видалення).</p>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="create">Create (Додати)</button>
+          <button class="tab-btn" data-tab="read">Read (Отримати)</button>
+          <button class="tab-btn" data-tab="update">Update (Оновити)</button>
+          <button class="tab-btn" data-tab="delete">Delete (Видалити)</button>
+        </div>
+
+        <div class="tab-panel active" id="tab-create">
+          <p>Для додавання нового запису використовуємо <code>runAsync</code>. Знак питання <code>?</code> — це безпечна підстановка змінної.</p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>Додавання запису (INSERT)</span>
+              <button class="copy-btn">Копіювати</button>
+            </div>
+            <pre><code>async function addNote(db, title) {
+  const result = await db.runAsync(
+    'INSERT INTO notes (title, done) VALUES (?, ?)',
+    [title, 0]
+  );
+
+  // Повертає ID щойно створеного рядка
+  console.log('Створено нотатку з ID:', result.lastInsertRowId);
+}</code></pre>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="tab-read">
+          <p>Щоб отримати всі рядки у вигляді звичайного JavaScript-масиву об'єктів, використовуємо <code>getAllAsync</code>. Для одного рядка — <code>getFirstAsync</code>.</p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>Читання даних (SELECT)</span>
+              <button class="copy-btn">Копіювати</button>
+            </div>
+            <pre><code>async function getAllNotes(db) {
+  // Поверне масив об'єктів: [{ id: 1, title: 'Купити хліб', done: 0 }, ...]
+  const rows = await db.getAllAsync('SELECT * FROM notes ORDER BY id DESC');
+  return rows;
+}
+
+async function getNoteById(db, id) {
+  // Поверне один об'єкт або null, якщо не знайдено
+  const note = await db.getFirstAsync('SELECT * FROM notes WHERE id = ?', [id]);
+  return note;
+}</code></pre>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="tab-update">
+          <p>Для зміни існуючого запису застосовуємо SQL-команду <code>UPDATE</code> разом із умовою <code>WHERE</code>, щоб не змінити всі рядки таблиці одразу.</p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>Оновлення запису (UPDATE)</span>
+              <button class="copy-btn">Копіювати</button>
+            </div>
+            <pre><code>async function toggleNoteDone(db, id, isDone) {
+  await db.runAsync(
+    'UPDATE notes SET done = ? WHERE id = ?',
+    [isDone ? 1 : 0, id]
+  );
+}</code></pre>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="tab-delete">
+          <p>Видалення запису відбувається через <code>DELETE FROM</code> з обов'язковою вказівкою <code>WHERE id = ?</code>.</p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>Видалення запису (DELETE)</span>
+              <button class="copy-btn">Копіювати</button>
+            </div>
+            <pre><code>async function deleteNote(db, id) {
+  await db.runAsync('DELETE FROM notes WHERE id = ?', [id]);
+}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Розділ 5: Зв'язки між таблицями -->
+      <section id="relations" class="card">
+        <h2>5. Дві пов'язані таблиці: «Категорії» та «Витрати»</h2>
+        <p>Головна перевага реляційних баз даних (таких як SQLite) — уміння пов'язувати таблиці між собою. Наприклад, у трекері фінансів у нас є таблиця <strong>categories</strong> (Їжа, Транспорт, Розваги) та таблиця <strong>expenses</strong> (самі витрати).</p>
+
+        <div class="info-box">
+          <strong>Навіщо розділяти на дві таблиці?</strong><br>
+          Замість того щоб у кожній витраті писати текстом «Продукти харчування», ми зберігаємо назву категорії один раз у таблиці <code>categories</code> під номером <code>id = 1</code>, а в таблиці <code>expenses</code> записуємо лише число <code>category_id = 1</code>. Це економить місце, захищає від помилок і дозволяє легко перейменувати категорію одразу для всіх витрат.
+        </div>
+
+        <h3>Крок 1. Створення таблиць із зовнішнім ключем (FOREIGN KEY)</h3>
+        <p><strong>Зовнішній ключ (<code>FOREIGN KEY</code>)</strong> — це колонка, яка посилається на <code>id</code> іншої таблиці. Важлива особливість SQLite: підтримка зовнішніх ключів за замовчуванням вимкнена, тому її потрібно вмикати командою <code>PRAGMA foreign_keys = ON;</code>.</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Створення пов'язаних таблиць</span>
+            <button class="copy-btn">Копіювати</button>
+          </div>
+          <pre><code>async function initFinanceDb(db) {
+  await db.execAsync(`
+    -- Обов'язково вмикаємо перевірку зовнішніх ключів у SQLite
+    PRAGMA foreign_keys = ON;
+
+    -- 1. Головна (батьківська) таблиця категорій
+    CREATE TABLE IF NOT EXISTS categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE
+    );
+
+    -- 2. Залежна (дочірня) таблиця витрат
+    CREATE TABLE IF NOT EXISTS expenses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      amount REAL NOT NULL,
+      category_id INTEGER NOT NULL,
+      FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
+    );
+  `);
+}</code></pre>
+        </div>
+
+        <div class="explanation-list">
+          <ul>
+            <li><code>amount REAL NOT NULL</code> — тип <code>REAL</code> використовується для дробових чисел (наприклад, <code>125.50</code> грн).</li>
+            <li><code>FOREIGN KEY (category_id) REFERENCES categories(id)</code> — гарантує, що не можна додати витрату з неіснуючим <code>category_id</code>.</li>
+            <li><code>ON DELETE CASCADE</code> — якщо видалити категорію (наприклад, «Розваги»), усі витрати цієї категорії видаляться автоматично, щоб у базі не залишилося «сирітських» записів.</li>
+          </ul>
+        </div>
+
+        <h3>Крок 2. Додавання категорій та витрат</h3>
+        <div class="code-block">
+          <div class="code-header">
+            <span>Запис даних у дві таблиці</span>
+            <button class="copy-btn">Копіювати</button>
+          </div>
+          <pre><code>// Додаємо категорію та отримуємо її новий ID
+const catResult = await db.runAsync(
+  'INSERT INTO categories (name) VALUES (?)',
+  ['Продукти']
+);
+const foodCategoryId = catResult.lastInsertRowId; // наприклад, 1
+
+// Додаємо витрату, прив'язану до цієї категорії
+await db.runAsync(
+  'INSERT INTO expenses (title, amount, category_id) VALUES (?, ?, ?)',
+  ['Кава та круасан', 115.50, foodCategoryId]
+);</code></pre>
+        </div>
+
+        <h3>Крок 3. Об'єднання таблиць при читанні (INNER JOIN)</h3>
+        <p>Коли ми показуємо список витрат на екрані, користувач хоче бачити назву категорії («Продукти»), а не просто цифру <code>1</code>. Для цього використовують команду <code>JOIN</code>, яка склеює дані з обох таблиць в один результат:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Отримання витрат разом із назвою категорії (JOIN)</span>
+            <button class="copy-btn">Копіювати</button>
+          </div>
+          <pre><code>async function getExpensesWithCategory(db) {
+  const rows = await db.getAllAsync(`
+    SELECT 
+      expenses.id,
+      expenses.title,
+      expenses.amount,
+      categories.name AS categoryName
+    FROM expenses
+    INNER JOIN categories ON expenses.category_id = categories.id
+    ORDER BY expenses.id DESC
+  `);
+
+  // Результат:
+  // [{ id: 1, title: 'Кава та круасан', amount: 115.5, categoryName: 'Продукти' }]
+  return rows;
+}</code></pre>
+        </div>
+
+        <h3>Крок 4. Приклад групування та підрахунку суми (GROUP BY + SUM)</h3>
+        <p>Ще один плюс SQLite — можливість порахувати загальну суму витрат по кожній категорії прямо на рівні бази даних без циклів у JavaScript:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Підрахунок витрат за категоріями</span>
+            <button class="copy-btn">Копіювати</button>
+          </div>
+          <pre><code>async function getTotalByCategory(db) {
+  return await db.getAllAsync(`
+    SELECT 
+      categories.name AS categoryName,
+      SUM(expenses.amount) AS totalSpent
+    FROM categories
+    LEFT JOIN expenses ON categories.id = expenses.category_id
+    GROUP BY categories.id
+  `);
+}</code></pre>
+        </div>
+      </section>
+
+      <!-- Розділ 6 -->
+      <section id="provider" class="card">
+        <h2>6. Сучасний підхід у React Native: SQLiteProvider</h2>
+        <p>Щоб не відкривати базу даних у кожному компоненті окремо, у <code>expo-sqlite</code> є зручний компонент <code>SQLiteProvider</code> та хук <code>useSQLiteContext()</code>. Ви огортаєте додаток у провайдер один раз, а далі отримуєте доступ до бази на будь-якому екрані.</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>App.js — Ініціалізація бази на рівні всього додатка</span>
+            <button class="copy-btn">Копіювати</button>
+          </div>
+          <pre><code>import { SQLiteProvider } from 'expo-sqlite';
+import NotesScreen from './NotesScreen';
+
+// Ця функція виконається автоматично один раз при запуску додатка
+async function migrateDbIfNeeded(db) {
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL
+    );
+  `);
+}
+
+export default function App() {
+  return (
+    &lt;SQLiteProvider databaseName="notes.db" onInit={migrateDbIfNeeded}&gt;
+      &lt;NotesScreen /&gt;
+    &lt;/SQLiteProvider&gt;
+  );
+}</code></pre>
+        </div>
+      </section>
+
+      <!-- Розділ 7 -->
+      <section id="full-example" class="card">
+        <h2>7. Готовий приклад екрана «Нотатки»</h2>
+        <p>Повний робочий компонент на React Native, який завантажує список із SQLite при відкритті, додає нові нотатки та видаляє їх по натисканню.</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>NotesScreen.js — Повний компонент екрана</span>
+            <button class="copy-btn">Копіювати</button>
+          </div>
+          <pre><code>import React, { useEffect, useState } from 'react';
+import { View, Text, TextInput, Button, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { useSQLiteContext } from 'expo-sqlite';
+
+export default function NotesScreen() {
+  // Отримуємо готове підключення до бази з SQLiteProvider
+  const db = useSQLiteContext();
+  const [text, setText] = useState('');
+  const [notes, setNotes] = useState([]);
+
+  // Функція для оновлення списку на екрані
+  const loadNotes = async () => {
+    const result = await db.getAllAsync('SELECT * FROM notes ORDER BY id DESC');
+    setNotes(result);
+  };
+
+  // Завантажуємо дані при першому відкритті екрана
+  useEffect(() => {
+    loadNotes();
+  }, []);
+
+  // Додавання нової нотатки
+  const handleAdd = async () => {
+    if (!text.trim()) return;
+    await db.runAsync('INSERT INTO notes (title) VALUES (?)', [text.trim()]);
+    setText('');
+    await loadNotes(); // Оновлюємо список після запису
+  };
+
+  // Видалення нотатки
+  const handleDelete = async (id) => {
+    await db.runAsync('DELETE FROM notes WHERE id = ?', [id]);
+    await loadNotes();
+  };
+
+  return (
+    &lt;View style={styles.container}&gt;
+      &lt;Text style={styles.heading}&gt;Мої нотатки (SQLite)&lt;/Text&gt;
+
+      &lt;View style={styles.row}&gt;
+        &lt;TextInput
+          style={styles.input}
+          placeholder="Введіть текст нотатки..."
+          value={text}
+          onChangeText={setText}
+        /&gt;
+        &lt;Button title="Додати" onPress={handleAdd} /&gt;
+      &lt;/View&gt;
+
+      &lt;FlatList
+        data={notes}
+        keyExtractor={(item) =&gt; item.id.toString()}
+        renderItem={({ item }) =&gt; (
+          &lt;View style={styles.noteItem}&gt;
+            &lt;Text style={styles.noteText}&gt;{item.title}&lt;/Text&gt;
+            &lt;TouchableOpacity onPress={() =&gt; handleDelete(item.id)}&gt;
+              &lt;Text style={styles.deleteText}&gt;Видалити&lt;/Text&gt;
+            &lt;/TouchableOpacity&gt;
+          &lt;/View&gt;
+        )}
+      /&gt;
+    &lt;/View&gt;
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, padding: 20, paddingTop: 50, backgroundColor: '#fff' },
+  heading: { fontSize: 22, fontWeight: 'bold', marginBottom: 16 },
+  row: { flexDirection: 'row', gap: 10, marginBottom: 20 },
+  input: { flex: 1, borderWidth: 1, borderColor: '#ccc', borderRadius: 8, paddingHorizontal: 12 },
+  noteItem: { flexDirection: 'row', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderColor: '#eee' },
+  noteText: { fontSize: 16 },
+  deleteText: { color: '#dc2626', fontWeight: '600' }
+});</code></pre>
+        </div>
+      </section>
+
+      <!-- Розділ 8: Повний приклад Трекера витрат -->
+      <section id="expenses-screen" class="card">
+        <h2>8. Готовий компонент екрана «Трекер витрат» із категоріями</h2>
+        <p>Цей приклад об'єднує всю теорію з попередніх розділів: ми створюємо дві пов'язані таблиці (<code>categories</code> та <code>expenses</code>), наповнюємо стартові категорії при першому запуску та дозволяємо користувачу обирати категорію кнопками-чіпсами без сторонніх бібліотек.</p>
+
+        <h3>Крок 1. Ініціалізація бази та стартових категорій у <code>App.js</code></h3>
+        <p>Команда <code>INSERT OR IGNORE</code> додає базові категорії лише один раз. При повторних запусках додатка дублікати не створюватимуться завдяки обмеженню <code>UNIQUE</code>.</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>App.js — Налаштування бази фінансів</span>
+            <button class="copy-btn">Копіювати</button>
+          </div>
+          <pre><code>import { SQLiteProvider } from 'expo-sqlite';
+import ExpensesScreen from './ExpensesScreen';
+
+async function initFinanceDatabase(db) {
+  await db.execAsync(`
+    PRAGMA foreign_keys = ON;
+
+    CREATE TABLE IF NOT EXISTS categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE
+    );
+
+    CREATE TABLE IF NOT EXISTS expenses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      amount REAL NOT NULL,
+      category_id INTEGER NOT NULL,
+      FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
+    );
+
+    INSERT OR IGNORE INTO categories (name) VALUES ('Продукти');
+    INSERT OR IGNORE INTO categories (name) VALUES ('Транспорт');
+    INSERT OR IGNORE INTO categories (name) VALUES ('Кафе');
+    INSERT OR IGNORE INTO categories (name) VALUES ('Дім');
+  `);
+}
+
+export default function App() {
+  return (
+    &lt;SQLiteProvider databaseName="finance.db" onInit={initFinanceDatabase}&gt;
+      &lt;ExpensesScreen /&gt;
+    &lt;/SQLiteProvider&gt;
+  );
+}</code></pre>
+        </div>
+
+        <h3>Крок 2. Екран <code>ExpensesScreen.js</code> з вибором категорій із БД</h3>
+        <div class="code-block">
+          <div class="code-header">
+            <span>ExpensesScreen.js — Вибір категорії, додавання та список з JOIN</span>
+            <button class="copy-btn">Копіювати</button>
+          </div>
+          <pre><code>import React, { useEffect, useState } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity,
+  FlatList, ScrollView, StyleSheet
+} from 'react-native';
+import { useSQLiteContext } from 'expo-sqlite';
+
+export default function ExpensesScreen() {
+  const db = useSQLiteContext();
+
+  const [categories, setCategories] = useState([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState(null);
+  const [title, setTitle] = useState('');
+  const [amount, setAmount] = useState('');
+  const [expenses, setExpenses] = useState([]);
+
+  // Завантажуємо категорії та список витрат із БД
+  const loadData = async () => {
+    const cats = await db.getAllAsync('SELECT * FROM categories ORDER BY id ASC');
+    setCategories(cats);
+
+    // Якщо категорія ще не обрана, обираємо першу зі списку
+    if (cats.length &gt; 0 && selectedCategoryId === null) {
+      setSelectedCategoryId(cats[0].id);
+    }
+
+    // Отримуємо витрати разом із назвою категорії через INNER JOIN
+    const rows = await db.getAllAsync(`
+      SELECT 
+        expenses.id,
+        expenses.title,
+        expenses.amount,
+        categories.name AS categoryName
+      FROM expenses
+      INNER JOIN categories ON expenses.category_id = categories.id
+      ORDER BY expenses.id DESC
+    `);
+    setExpenses(rows);
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  // Додавання нової витрати
+  const handleAddExpense = async () => {
+    const parsedAmount = parseFloat(amount.replace(',', '.'));
+    if (!title.trim() || isNaN(parsedAmount) || parsedAmount &lt;= 0 || !selectedCategoryId) {
+      return;
+    }
+
+    await db.runAsync(
+      'INSERT INTO expenses (title, amount, category_id) VALUES (?, ?, ?)',
+      [title.trim(), parsedAmount, selectedCategoryId]
+    );
+
+    setTitle('');
+    setAmount('');
+    await loadData();
+  };
+
+  // Видалення витрати
+  const handleDeleteExpense = async (id) => {
+    await db.runAsync('DELETE FROM expenses WHERE id = ?', [id]);
+    await loadData();
+  };
+
+  // Загальна сума всіх витрат
+  const totalSum = expenses.reduce((sum, item) => sum + item.amount, 0);
+
+  return (
+    &lt;View style={styles.container}&gt;
+      &lt;Text style={styles.header}&gt;Трекер витрат&lt;/Text&gt;
+      &lt;Text style={styles.total}&gt;Усього витрачено: {totalSum.toFixed(2)} грн&lt;/Text&gt;
+
+      {/* Вибір категорії з таблиці categories */}
+      &lt;Text style={styles.label}&gt;Оберіть категорію:&lt;/Text&gt;
+      &lt;ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}&gt;
+        {categories.map((cat) =&gt; {
+          const isSelected = cat.id === selectedCategoryId;
+          return (
+            &lt;TouchableOpacity
+              key={cat.id}
+              style={[styles.chip, isSelected && styles.chipActive]}
+              onPress={() =&gt; setSelectedCategoryId(cat.id)}
+            &gt;
+              &lt;Text style={[styles.chipText, isSelected && styles.chipTextActive]}&gt;
+                {cat.name}
+              &lt;/Text&gt;
+            &lt;/TouchableOpacity&gt;
+          );
+        })}
+      &lt;/ScrollView&gt;
+
+      {/* Поля вводу назви та суми */}
+      &lt;View style={styles.form}&gt;
+        &lt;TextInput
+          style={styles.input}
+          placeholder="На що витратили? (напр. Обід)"
+          value={title}
+          onChangeText={setTitle}
+        /&gt;
+        &lt;TextInput
+          style={styles.input}
+          placeholder="Сума, грн"
+          keyboardType="numeric"
+          value={amount}
+          onChangeText={setAmount}
+        /&gt;
+        &lt;TouchableOpacity style={styles.addBtn} onPress={handleAddExpense}&gt;
+          &lt;Text style={styles.addBtnText}&gt;Додати витрату&lt;/Text&gt;
+        &lt;/TouchableOpacity&gt;
+      &lt;/View&gt;
+
+      {/* Список витрат */}
+      &lt;FlatList
+        data={expenses}
+        keyExtractor={(item) =&gt; item.id.toString()}
+        renderItem={({ item }) =&gt; (
+          &lt;View style={styles.expenseCard}&gt;
+            &lt;View&gt;
+              &lt;Text style={styles.expenseTitle}&gt;{item.title}&lt;/Text&gt;
+              &lt;Text style={styles.expenseCategory}&gt;{item.categoryName}&lt;/Text&gt;
+            &lt;/View&gt;
+            &lt;View style={styles.rightSide}&gt;
+              &lt;Text style={styles.expenseAmount}&gt;-{item.amount.toFixed(2)} грн&lt;/Text&gt;
+              &lt;TouchableOpacity onPress={() =&gt; handleDeleteExpense(item.id)}&gt;
+                &lt;Text style={styles.deleteBtn}&gt;Видалити&lt;/Text&gt;
+              &lt;/TouchableOpacity&gt;
+            &lt;/View&gt;
+          &lt;/View&gt;
+        )}
+      /&gt;
+    &lt;/View&gt;
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, padding: 20, paddingTop: 50, backgroundColor: '#f8fafc' },
+  header: { fontSize: 24, fontWeight: 'bold', color: '#0f172a' },
+  total: { fontSize: 16, fontWeight: '600', color: '#2563eb', marginTop: 4, marginBottom: 16 },
+  label: { fontSize: 14, fontWeight: '600', color: '#475569', marginBottom: 8 },
+  chipsRow: { maxHeight: 44, marginBottom: 16 },
+  chip: {
+    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
+    backgroundColor: '#e2e8f0', marginRight: 8, justifyContent: 'center'
+  },
+  chipActive: { backgroundColor: '#2563eb' },
+  chipText: { fontSize: 14, color: '#1e293b', fontWeight: '500' },
+  chipTextActive: { color: '#ffffff' },
+  form: { gap: 10, marginBottom: 20 },
+  input: {
+    backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#cbd5e1',
+    borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15
+  },
+  addBtn: {
+    backgroundColor: '#2563eb', paddingVertical: 12,
+    borderRadius: 10, alignItems: 'center'
+  },
+  addBtnText: { color: '#ffffff', fontSize: 16, fontWeight: '600' },
+  expenseCard: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    backgroundColor: '#ffffff', padding: 14, borderRadius: 10,
+    marginBottom: 10, borderWidth: 1, borderColor: '#e2e8f0'
+  },
+  expenseTitle: { fontSize: 16, fontWeight: '600', color: '#0f172a' },
+  expenseCategory: { fontSize: 13, color: '#64748b', marginTop: 2 },
+  rightSide: { alignItems: 'flex-end' },
+  expenseAmount: { fontSize: 15, fontWeight: '700', color: '#0f172a' },
+  deleteBtn: { fontSize: 12, color: '#dc2626', marginTop: 4 }
+});</code></pre>
+        </div>
+      </section>
+
+      <!-- Розділ 9 -->
+      <section id="tips" class="card">
+        <h2>9. Важливі правила та типові помилки</h2>
+        <div class="rules-grid">
+          <div class="rule-item">
+            <h3>1. Завжди використовуйте параметри <code>?</code></h3>
+            <p>Ніколи не склеюйте змінні у SQL-рядок через <code>`INSERT INTO notes VALUES ('${text}')`</code>. Якщо користувач введе апостроф, запит зламається. Використовуйте масив параметрів: <code>[text]</code>.</p>
+          </div>
+          <div class="rule-item">
+            <h3>2. Не забувайте <code>await</code></h3>
+            <p>Усі методи <code>runAsync</code>, <code>getAllAsync</code> та <code>execAsync</code> є асинхронними. Якщо викликати <code>loadNotes()</code> без <code>await</code> перед <code>INSERT</code>, список оновиться раніше, ніж дані запишуться.</p>
+          </div>
+          <div class="rule-item">
+            <h3>3. Оновлюйте стан React після змін у БД</h3>
+            <p>SQLite не оновлює інтерфейс автоматично. Після кожного <code>INSERT</code>, <code>UPDATE</code> або <code>DELETE</code> потрібно повторно прочитати дані в <code>useState</code>.</p>
+          </div>
+          <div class="rule-item">
+            <h3>4. Вмикайте <code>PRAGMA foreign_keys = ON</code></h3>
+            <p>Якщо ви використовуєте <code>FOREIGN KEY</code>, обов'язково вмикайте <code>PRAGMA foreign_keys = ON;</code> під час ініціалізації з'єднання, інакше SQLite ігноруватиме обмеження зв'язків.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
